@@ -1,107 +1,69 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ฟังระเบียบ</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f3d3e">
-<link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f3f6f5;--ink:#14232a;--mut:#5d6f75;--card:#fff;--acc:#0f3d3e;--hl:#ffd84d;--ln:#d5dfdd;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1a1c;--ink:#e6efee;--mut:#93a8a8;--card:#162629;--acc:#7fd1c4;--hl:#6b5700;--ln:#27403f}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 Sarabun,sans-serif;padding:env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom))}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 18px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--ln);z-index:5}
-h1{font-size:1.2rem;margin:0}main{max-width:720px;margin:0 auto;padding:16px 18px}
-button,input,select,textarea{font:inherit;color:inherit}
-button{border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
-button.p{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
-:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
-input,textarea,select{width:100%;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--card);margin:4px 0 12px}
-textarea{min-height:42vh}
-.doc{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px}.doc small{color:var(--mut);display:block}
-.ch{padding:6px 10px;margin:2px -10px;border-radius:6px;cursor:pointer}.ch.on{background:var(--hl)}
-@media(prefers-color-scheme:light){.ch.on{color:#14232a}}
-#bar{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:center;gap:12px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--ln)}
-#bar button{min-width:56px}#msg{color:#c0392b;padding:0 18px;min-height:1.5em}
-</style></head><body>
-<header><h1 id="t">ฟังระเบียบ</h1><span><button id="home">รายการ</button> <button id="cfg">ตั้งค่า</button></span></header>
-<main id="v"></main><p id="msg"></p>
-<div id="bar"><button id="pv">ก่อนหน้า</button><button id="pp" class="p">เล่น</button><button id="nx">ถัดไป</button><button id="sp">1×</button></div>
-<audio id="au"></audio>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>
-const $=s=>document.querySelector(s),au=$('#au'),DV='dev',MAX=450,RATES=[1,1.25,1.5,0.8];
-const VOICES={dev:'เสียงในเครื่อง (ฟรี)','b1:1':'Botnoi V1 Ava','b1:2':'Botnoi V1 Bow','b1:4':'Botnoi V1 Max','b1:5':'Botnoi V1 Alan','b2:8':'Botnoi V2 Ava (พรีเมียม)','b2:13':'Botnoi V2 Neo (พรีเมียม)','b2:23':'Botnoi V2 Bow (พรีเมียม)'};
-const DD='พ.ร.บ.=พระราชบัญญัติ\nพ.ร.ฎ.=พระราชกฤษฎีกา\nอปท.=องค์กรปกครองส่วนท้องถิ่น\nอบต.=องค์การบริหารส่วนตำบล\nพ.ศ.=พุทธศักราช';
-const H=/^(ข้อ\s*[\d๐-๙]|หมวด|ส่วนที่|บทที่|มาตรา\s*[\d๐-๙]|\(?[\d๐-๙]+[).]\s|เรื่อง|เรียน|อ้างถึง)/,TH=/[\u0E00-\u0E7F]/;
-let S={};
-const cfg=()=>JSON.parse(localStorage.cfg||'{}');
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const say=m=>$('#msg').textContent=m||'';
-const run=f=>async(...a)=>{try{say();await f(...a)}catch(e){say(e.message)}};
-async function api(a,d={}){const c=cfg();if(!c.url)throw Error('ยังไม่ได้ตั้งค่า: กด “ตั้งค่า” แล้วใส่ลิงก์และรหัส');
-const r=await fetch(c.url,{method:'POST',body:JSON.stringify({a,key:c.key,...d})}),j=await r.json();if(j.error)throw Error(j.error);return j}
-const speak=t=>(cfg().dict??DD).split('\n').reduce((s,l)=>{const[k,v]=l.split('=');return k&&v?s.split(k.trim()).join(v.trim()):s},t);
-const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))|0;return(h>>>0).toString(36)};
-function show(t,h){$('#t').textContent=t;$('#v').innerHTML=h;$('#bar').style.display='none'}
+// ตั้งค่าใน Project Settings > Script properties: APP_KEY (รหัสผ่านที่คุณตั้งเอง), BOTNOI_KEY (API key จาก voice.botnoi.ai/developer/api) — ไม่ต้องใช้ถ้าใช้เสียงในเครื่องอย่างเดียว
+const P = PropertiesService.getScriptProperties();
 
-async function readPdf(file){
-pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,pages=[],cnt={},key=t=>t.replace(/[\d๐-๙]+/g,'#');
-for(let p=1;p<=pdf.numPages;p++){
-const it=(await(await pdf.getPage(p)).getTextContent()).items.filter(i=>i.str).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})).sort((a,b)=>b.y-a.y),ls=[];
-for(const i of it){const l=ls[ls.length-1];l&&l.y-i.y<5?l.it.push(i):ls.push({y:i.y,it:[i]})}
-const L=ls.map(l=>({y:l.y,t:l.it.sort((a,b)=>a.x-b.x).map(i=>i.s).join('').trim()})).filter(l=>l.t);
-new Set(L.map(l=>key(l.t))).forEach(k=>cnt[k]=(cnt[k]||0)+1);pages.push(L)}
-const out=[];let buf='';
-for(const L of pages){const g=L.slice(1).map((l,i)=>L[i].y-l.y).sort((a,b)=>a-b),m=g[g.length>>1]||0;
-L.forEach((l,i)=>{const k=key(l.t);
-if(/^#?[\s\-–]*#?[\s\-–]*$/.test(k)||(pdf.numPages>2&&cnt[k]>=pdf.numPages*.6))return;
-if((H.test(l.t)||(i&&m&&L[i-1].y-l.y>m*1.6))&&buf){out.push(buf);buf=''}
-buf+=buf&&!(TH.test(buf.slice(-1))&&TH.test(l.t[0]))?' '+l.t:l.t})}
-buf&&out.push(buf);return out.join('\n').normalize('NFC')}
+function doGet() { return out({ ok: 1 }); }
 
-function chunk(t){const o=[];for(let p of t.split(/\n+/)){p=p.trim();
-while(p.length>MAX){let i=p.lastIndexOf(' ',MAX);if(i<MAX/2)i=MAX;o.push(p.slice(0,i).trim());p=p.slice(i).trim()}
-if(p)o.push(p)}return o}
+function doPost(e) {
+  try {
+    const r = JSON.parse(e.postData.contents);
+    if (!P.getProperty('APP_KEY') || r.key !== P.getProperty('APP_KEY')) return out({ error: 'รหัสผ่านไม่ถูกต้อง' });
+    return out(H[r.a](r));
+  } catch (err) { return out({ error: String(err.message || err) }); }
+}
 
-const lib=run(async()=>{au.pause();speechSynthesis.cancel();show('ฟังระเบียบ','<button class="p" id="add">เพิ่มเอกสาร</button><div id="ls">กำลังโหลด…</div>');
-$('#add').onclick=add;const{docs}=await api('list');docs.reverse();
-$('#ls').innerHTML=docs.length?docs.map(d=>`<button class="doc" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><small>${d.n} ท่อน · ฟังค้างที่ท่อน ${+d.pos+1}</small></button>`).join(''):'ยังไม่มีเอกสาร กด “เพิ่มเอกสาร”';
-document.querySelectorAll('.doc').forEach(b=>b.onclick=()=>open_(docs.find(d=>d.id==b.dataset.id)))});
+function out(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
 
-function add(){show('เพิ่มเอกสาร',`<label>ไฟล์ PDF (ที่เลือกข้อความได้)<input type="file" id="f" accept=".pdf,application/pdf"></label><label>ชื่อเอกสาร<input id="ti"></label><label>ข้อความ (ตรวจและแก้ได้ หรือวางข้อความเองก็ได้)<textarea id="tx"></textarea></label><button class="p" id="sv">บันทึกและฟัง</button>`);
-$('#f').onchange=run(async e=>{const f=e.target.files[0];if(!f)return;$('#ti').value=f.name.replace(/\.pdf$/i,'');$('#tx').value='กำลังอ่านไฟล์…';
-const t=await readPdf(f);$('#tx').value=t;if(t.length<30)say('ไม่พบข้อความ ไฟล์นี้น่าจะเป็นภาพสแกน (รองรับ OCR ในระยะที่ 2) ลองวางข้อความเองได้')});
-$('#sv').onclick=run(async()=>{const title=$('#ti').value.trim(),ch=chunk($('#tx').value);if(!title||!ch.length)throw Error('ใส่ชื่อและข้อความก่อน');
-const b=$('#sv');b.disabled=true;try{const{id}=await api('save',{title,chunks:ch});open_({id,title,n:ch.length,pos:0},ch)}finally{b.disabled=false}})}
+function sheet() {
+  let id = P.getProperty('SHEET');
+  if (!id) {
+    const s = SpreadsheetApp.create('PDF Audio DB');
+    s.getSheets()[0].appendRow(['id', 'title', 'created', 'n', 'pos']);
+    id = s.getId(); P.setProperty('SHEET', id);
+  }
+  return SpreadsheetApp.openById(id).getSheets()[0];
+}
 
-const open_=run(async(d,ch)=>{ch=ch||(await api('get',{id:d.id})).chunks;
-S={d,ch,i:Math.min(+d.pos||0,ch.length-1),t:0,c:{},rate:1};$('#sp').textContent='1×';
-show(d.title,ch.map((t,i)=>`<div class="ch" data-i="${i}">${esc(t)}</div>`).join(''));$('#bar').style.display='flex';
-document.querySelectorAll('.ch').forEach(e=>e.onclick=()=>play(+e.dataset.i));mark()});
-const mark=()=>{document.querySelectorAll('.ch').forEach(e=>e.classList.toggle('on',+e.dataset.i===S.i));
-const e=document.querySelector('.ch.on');e&&e.scrollIntoView({block:'center',behavior:'smooth'})};
-let Q=Promise.resolve();const queue=f=>{const p=Q.then(f);Q=p.catch(()=>{});return p};
-const isDev=()=>(cfg().voice||DV)==='dev';
-const load=i=>S.c[i]||(S.c[i]=queue(async()=>{const sp=speak(S.ch[i]),v=cfg().voice,j=await api('tts',{id:S.d.id,i,text:sp,voice:v,h:hash(sp+v)}),b=atob(j.audio),u=new Uint8Array(b.length);
-for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}))}).catch(e=>{delete S.c[i];throw e}));
-const play=run(async i=>{if(i<0||i>=S.ch.length)return;const t=++S.t;S.i=i;mark();au.pause();speechSynthesis.cancel();
-if(isDev()){const u=new SpeechSynthesisUtterance(speak(S.ch[i])),v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith('th'));
-if(v)u.voice=v;else say('เครื่องนี้ยังไม่พบเสียงภาษาไทย ติดตั้งเสียงไทยในการตั้งค่าระบบ หรือเลือกเสียง Botnoi');
-u.lang='th-TH';u.rate=S.rate;u.onend=()=>{if(t===S.t)S.ch[i+1]?play(i+1):$('#pp').textContent='เล่น'};u.onerror=()=>{};
-$('#pp').textContent='หยุด';speechSynthesis.speak(u)}
-else{$('#pp').textContent='โหลด…';const u=await load(i);if(t!==S.t)return;au.dataset.d=S.d.id;au.src=u;au.playbackRate=S.rate;await au.play();if(S.ch[i+1])load(i+1).catch(()=>{})}
-api('pos',{id:S.d.id,pos:i}).catch(()=>{})});
+function folder() {
+  let id = P.getProperty('FOLDER');
+  if (!id) { id = DriveApp.createFolder('PDF Audio').getId(); P.setProperty('FOLDER', id); }
+  return DriveApp.getFolderById(id);
+}
 
-au.onplay=()=>$('#pp').textContent='หยุด';
-au.onpause=()=>{if(!au.ended)$('#pp').textContent='เล่น'};
-au.onended=()=>S.ch[S.i+1]?play(S.i+1):$('#pp').textContent='เล่น';
-$('#pp').onclick=()=>{if(isDev()){const s=speechSynthesis;if(s.speaking&&!s.paused){s.pause();$('#pp').textContent='เล่น'}else if(s.paused){s.resume();$('#pp').textContent='หยุด'}else play(S.i)}else au.src&&au.dataset.d===S.d?.id?(au.paused?au.play():au.pause()):play(S.i)};
-$('#pv').onclick=()=>play(S.i-1);$('#nx').onclick=()=>play(S.i+1);
-$('#sp').onclick=()=>{S.rate=RATES[(RATES.indexOf(S.rate)+1)%RATES.length];au.playbackRate=S.rate;$('#sp').textContent=S.rate+'×';if(isDev()&&speechSynthesis.speaking)play(S.i)};
-$('#home').onclick=lib;
-$('#cfg').onclick=()=>{const c=cfg();au.pause();speechSynthesis.cancel();
-show('ตั้งค่า',`<label>ลิงก์ Apps Script (Web app)<input id="u" value="${esc(c.url||'')}"></label><label>รหัสผ่านแอพ<input id="k" type="password" value="${esc(c.key||'')}"></label><label>เสียง<select id="vo">${Object.entries(VOICES).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label>คำอ่านพิเศษ (รูปแบบ คำ=คำอ่าน บรรทัดละคำ)<textarea id="dc" style="min-height:20vh">${esc(c.dict??DD)}</textarea></label><button class="p" id="s">บันทึก</button>`);
-$('#vo').value=c.voice||DV;
-$('#s').onclick=()=>{localStorage.cfg=JSON.stringify({url:$('#u').value.trim(),key:$('#k').value,voice:$('#vo').value,dict:$('#dc').value});lib()}};
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-cfg().url?lib():$('#cfg').click();
-</script></body></html>
+const H = {
+  list: () => ({
+    docs: sheet().getDataRange().getValues().slice(1)
+      .map(r => ({ id: r[0], title: r[1], created: r[2], n: r[3], pos: r[4] }))
+  }),
+  save: r => {
+    const id = Utilities.getUuid().slice(0, 8);
+    folder().createFile(id + '.json', JSON.stringify(r.chunks), 'application/json');
+    sheet().appendRow([id, r.title, new Date(), r.chunks.length, 0]);
+    return { id };
+  },
+  get: r => ({ chunks: JSON.parse(folder().getFilesByName(r.id + '.json').next().getBlob().getDataAsString()) }),
+  pos: r => {
+    const s = sheet(), i = s.getRange(1, 1, s.getLastRow(), 1).getValues().flat().indexOf(r.id);
+    if (i > 0) s.getRange(i + 1, 5).setValue(r.pos);
+    return { ok: 1 };
+  },
+  tts: r => {
+    const name = r.id + '_' + r.i + '_' + r.h + '.mp3', f = folder().getFilesByName(name);
+    if (f.hasNext()) return { audio: Utilities.base64Encode(f.next().getBlob().getBytes()) };
+    const [ver, spk] = String(r.voice).split(':');
+    const res = UrlFetchApp.fetch('https://api-voice.botnoi.ai/openapi/v1/' + (ver === 'b2' ? 'generate_audio_v2' : 'generate_audio'), {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'botnoi-token': P.getProperty('BOTNOI_KEY') },
+      payload: JSON.stringify({ text: r.text, speaker: spk, volume: 1, speed: 1, type_media: 'mp3', save_file: 'True', language: 'th' })
+    });
+    const j = JSON.parse(res.getContentText());
+    if (!j.audio_url) throw new Error(String(j.detail || j.message || 'สร้างเสียงไม่สำเร็จ (' + res.getResponseCode() + ')'));
+    const blob = UrlFetchApp.fetch(j.audio_url).getBlob().setName(name);
+    folder().createFile(blob);
+    return { audio: Utilities.base64Encode(blob.getBytes()) };
+  }
+};
+
+// รันครั้งเดียวใน editor เพื่ออนุญาตสิทธิ์ (Sheets, Drive, เรียกบริการภายนอก)
+function auth() { sheet(); folder(); UrlFetchApp.fetch('https://www.google.com'); }
