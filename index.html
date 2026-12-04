@@ -56,7 +56,23 @@ L.forEach((l,i)=>{const k=key(l.t);
 if(/^#?[\s\-–]*#?[\s\-–]*$/.test(k)||(pdf.numPages>2&&cnt[k]>=pdf.numPages*.6))return;
 if((H.test(l.t)||(i&&m&&L[i-1].y-l.y>m*1.6))&&buf){out.push(buf);buf=''}
 buf+=buf&&!(TH.test(buf.slice(-1))&&TH.test(l.t[0]))?' '+l.t:l.t})}
-buf&&out.push(buf);return out.join('\n').normalize('NFC')}
+buf&&out.push(buf);const tx=out.join('\n').normalize('NFC');return tx.replace(/\s/g,'').length<30*pdf.numPages?ocrPdf(pdf):tx}
+
+function paras(L){const o=[];let b='';const fl=()=>{b&&o.push(b);b=''};
+for(let l of L){l=l.trim();if(!l){fl();continue}if(/^[\d๐-๙\s\-–]+$/.test(l))continue;if(H.test(l))fl();b+=b&&!(TH.test(b.slice(-1))&&TH.test(l[0]))?' '+l:l}
+fl();return o.join('\n').normalize('NFC')}
+async function ocrB64(d){return(await api('ocr',{img:d.split(',')[1]})).text.split('\n')}
+async function ocrImg(f){const bm=await createImageBitmap(f),k=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return paras(await ocrB64(c.toDataURL('image/jpeg',.85)))}
+async function ocrPdf(pdf){const L=[];for(let p=1;p<=pdf.numPages;p++){$('#tx').value=`กำลังทำ OCR หน้า ${p}/${pdf.numPages}…`;
+const pg=await pdf.getPage(p),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(3,1800/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');
+c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;L.push(...await ocrB64(c.toDataURL('image/jpeg',.8)),'')}
+return paras(L)}
+async function ingest(fs){fs=[...fs].sort((a,b)=>a.name.localeCompare(b.name,'th',{numeric:true}));
+$('#ti').value=fs[0].name.replace(/\.\w+$/,'');$('#tx').value='กำลังอ่านไฟล์…';
+const o=[];for(const f of fs)o.push(/pdf/i.test(f.type+f.name)?await readPdf(f):await ocrImg(f));
+const t=o.join('\n');$('#tx').value=t;if(t.replace(/\s/g,'').length<30)say('ไม่พบข้อความในไฟล์นี้ ลองใช้ภาพที่คมชัดขึ้น หรือวางข้อความเองได้')}
+const fromDrive=run(async j=>{await ingest([new File([Uint8Array.from(atob(j.data),c=>c.charCodeAt(0))],j.name,{type:j.mime})])});
 
 function chunk(t){const o=[];for(let p of t.split(/\n+/)){p=p.trim();
 while(p.length>MAX){let i=p.lastIndexOf(' ',MAX);if(i<MAX/2)i=MAX;o.push(p.slice(0,i).trim());p=p.slice(i).trim()}
@@ -67,9 +83,12 @@ $('#add').onclick=add;const{docs}=await api('list');docs.reverse();
 $('#ls').innerHTML=docs.length?docs.map(d=>`<button class="doc" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><small>${d.n} ท่อน · ฟังค้างที่ท่อน ${+d.pos+1}</small></button>`).join(''):'ยังไม่มีเอกสาร กด “เพิ่มเอกสาร”';
 document.querySelectorAll('.doc').forEach(b=>b.onclick=()=>open_(docs.find(d=>d.id==b.dataset.id)))});
 
-function add(){show('เพิ่มเอกสาร',`<label>ไฟล์ PDF (ที่เลือกข้อความได้)<input type="file" id="f" accept=".pdf,application/pdf"></label><label>ชื่อเอกสาร<input id="ti"></label><label>ข้อความ (ตรวจและแก้ได้ หรือวางข้อความเองก็ได้)<textarea id="tx"></textarea></label><button class="p" id="sv">บันทึกและฟัง</button>`);
-$('#f').onchange=run(async e=>{const f=e.target.files[0];if(!f)return;$('#ti').value=f.name.replace(/\.pdf$/i,'');$('#tx').value='กำลังอ่านไฟล์…';
-const t=await readPdf(f);$('#tx').value=t;if(t.length<30)say('ไม่พบข้อความ ไฟล์นี้น่าจะเป็นภาพสแกน (รองรับ OCR ในระยะที่ 2) ลองวางข้อความเองได้')});
+function add(){show('เพิ่มเอกสาร',`<label>ไฟล์ PDF หรือภาพ (เลือกได้หลายภาพ)<input type="file" id="f" accept=".pdf,application/pdf,image/*" multiple></label><label>หรือวางลิงก์ไฟล์จาก Google Drive<input id="dl" placeholder="https://drive.google.com/file/d/..."></label><p><button id="dg">ดึงจากลิงก์</button> <button id="di">ดูโฟลเดอร์ “ไฟล์เข้าแอพ”</button></p><div id="il"></div><label>ชื่อเอกสาร<input id="ti"></label><label>ข้อความ (ตรวจและแก้ได้ หรือวางข้อความเองก็ได้)<textarea id="tx"></textarea></label><button class="p" id="sv">บันทึกและฟัง</button>`);
+$('#f').onchange=run(async e=>{if(e.target.files.length)await ingest(e.target.files)});
+$('#dg').onclick=run(async()=>{$('#tx').value='กำลังดึงไฟล์จาก Drive…';await fromDrive(await api('file',{url:$('#dl').value}))});
+$('#di').onclick=run(async()=>{const{files}=await api('inbox');
+$('#il').innerHTML=files.length?files.map(f=>`<button class="doc" data-id="${esc(f.id)}">${esc(f.name)}</button>`).join(''):'โฟลเดอร์ว่าง ใส่ไฟล์ลงในโฟลเดอร์ “ไฟล์เข้าแอพ” ใน Drive ก่อน';
+document.querySelectorAll('#il .doc').forEach(b=>b.onclick=run(async()=>{$('#tx').value='กำลังดึงไฟล์จาก Drive…';await fromDrive(await api('file',{id:b.dataset.id}))}))});
 $('#sv').onclick=run(async()=>{const title=$('#ti').value.trim(),ch=chunk($('#tx').value);if(!title||!ch.length)throw Error('ใส่ชื่อและข้อความก่อน');
 const b=$('#sv');b.disabled=true;try{const{id}=await api('save',{title,chunks:ch});open_({id,title,n:ch.length,pos:0},ch)}finally{b.disabled=false}})}
 
